@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SONGS } from '../js/songs/index.js';
-import { flattenSong } from '../js/game/song.js';
+import { flattenSong, isRest, songFits } from '../js/game/song.js';
 import { NOTES } from '../js/music/notes.js';
+import { writtenMidi } from '../js/music/keyboard.js';
 
 const limu = SONGS.find((s) => s.id === 'limu-limu-lima');
 
@@ -16,6 +17,36 @@ test('Limu, Limu, Lima starts MI SI SI LA and ends RE# FA# MI', () => {
   const names = flattenSong(limu).map((i) => i.name);
   assert.deepEqual(names.slice(0, 4), ['MI', 'SI', 'SI', 'LA']);
   assert.deepEqual(names.slice(-4), ['RE#', 'FA#', 'MI', 'rest']);
+});
+
+const loveMeAgain = SONGS.find((s) => s.id === 'love-me-again');
+
+test('Love Me Again has 13 bars', () => {
+  assert.equal(loveMeAgain.measures.length, 13);
+});
+
+test('Love Me Again: bars 5-8 play the chords Gm, Bb, Dm, C', () => {
+  const chords = [['SOL', 'SIb', 'RE'], ['SIb', 'RE', 'FA'], ['RE', 'FA', 'LA'], ['DO', 'MI', 'SOL']];
+  loveMeAgain.measures.slice(4, 8).forEach((measure, i) => {
+    assert.deepEqual(measure.map(([name]) => name).sort(), [...chords[i]].sort(), `bar ${i + 5}`);
+  });
+});
+
+test('Love Me Again: every note lies between DO and SIb', () => {
+  for (const item of flattenSong(loveMeAgain).filter((i) => !isRest(i))) {
+    const midi = writtenMidi(item.name);
+    assert.ok(midi >= writtenMidi('DO') && midi <= writtenMidi('SIb'), item.name);
+  }
+});
+
+test('songFits: a song with instruments fits only those', () => {
+  assert.equal(songFits(loveMeAgain, 'piano'), true);
+  assert.equal(songFits(loveMeAgain, 'flute'), false);
+});
+
+test('songFits: a song without instruments fits every instrument', () => {
+  assert.equal(songFits(limu, 'piano'), true);
+  assert.equal(songFits(limu, 'flute'), true);
 });
 
 for (const song of SONGS) {

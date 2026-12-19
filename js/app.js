@@ -1,7 +1,7 @@
 import { MENU, t, setLang, getLang, pickLang } from './i18n/index.js';
 import { createStorage } from './storage.js';
 import { SONGS } from './songs/index.js';
-import { flattenSong, isRest, buildRun, clampLoop } from './game/song.js';
+import { flattenSong, isRest, songFits, buildRun, clampLoop } from './game/song.js';
 import { createTracker } from './game/tracker.js';
 import { createScore, scoreFound, scoreEnded, starsFor } from './game/score.js';
 import { estimateBeatSeconds, beatToBpm, bpmToBeat, CALIBRATION_NOTES, DEFAULT_BPM } from './game/tempo.js';
@@ -119,8 +119,8 @@ $('instrument-list').addEventListener('click', (e) => {
   const inst = instrumentById(e.target.closest('[data-inst]')?.dataset.inst);
   if (!inst) return;
   useInstrument(inst);
-  // Came from the play screen: reopen the same song on the new instrument.
-  if (returnToSong) openSong(returnToSong);
+  // Came from the play screen: reopen the same song on the new instrument, if it fits.
+  if (returnToSong && songFits(returnToSong, inst.id)) openSong(returnToSong);
   else show('songs');
   returnToSong = null;
 });
@@ -136,7 +136,7 @@ function renderSongs() {
   $('songs-instrument').innerHTML = `${instrument.emoji} ${t(`inst.${instrument.id}`)} · <u>${t('inst.change')}</u>`;
   $('songs-hello').textContent = t('songs.hello', { name });
   $('not-you').textContent = t('songs.notYou', { name });
-  $('song-list').innerHTML = SONGS.map((s) => {
+  $('song-list').innerHTML = SONGS.filter((s) => songFits(s, instrument.id)).map((s) => {
     const count = flattenSong(s).filter((i) => !isRest(i)).length;
     const sub = s.subtitle?.[getLang()] ?? s.subtitle?.es ?? '';
     return `<button class="song-card" data-song="${s.id}"><span><b>${esc(s.title)}</b><small>${esc(sub)} · ${t('songs.notes', { count })}</small></span><span class="go">▶</span></button>`;
@@ -191,6 +191,7 @@ function releaseMic() {
 
 let game = null;
 let raf = 0;
+let finishTimer = 0; // the short wait between the last note and the done screen
 const buffer = new Float32Array(2048);
 
 function openSong(song) {
@@ -243,7 +244,8 @@ function resetRun() {
 function restartRun() {
   metronome?.stop();
   resetRun();
-  if (game.running) metronome.start(game.bpm, game.song.timeSignature[0]);
+  if (cancelFinish()) resume(); // the song had just ended: play again, skip the done screen
+  else if (game.running) metronome.start(game.bpm, game.song.timeSignature[0]);
 }
 
 function scoreProgress() {
@@ -318,8 +320,17 @@ function pause() {
   $('pause-overlay').hidden = false;
 }
 
+// Stops the wait for the done screen. Returns true if the song had just ended.
+function cancelFinish() {
+  const ending = finishTimer !== 0;
+  clearTimeout(finishTimer);
+  finishTimer = 0;
+  return ending;
+}
+
 function stopGame() {
   if (game) game.running = false;
+  cancelFinish();
   cancelAnimationFrame(raf);
   metronome?.stop();
   synth?.stop();
@@ -466,7 +477,8 @@ function finish() {
   cancelAnimationFrame(raf);
   metronome.stop();
   synth?.stop();
-  setTimeout(() => {
+  finishTimer = setTimeout(() => {
+    finishTimer = 0;
     releaseMic();
     show('done');
   }, 900);
@@ -546,7 +558,7 @@ function setFake(on) {
   $('btn-fake').classList.toggle('on', on);
 }
 
-const DEBUG_KEYS = { a: 'DO', s: 'RE', r: 'RE#', d: 'MI', f: 'FA', v: 'FA#', g: 'SOL', h: 'LA', j: 'SI', k: "DO'" };
+const DEBUG_KEYS = { a: 'DO', s: 'RE', r: 'RE#', d: 'MI', f: 'FA', v: 'FA#', g: 'SOL', h: 'LA', b: 'SIb', j: 'SI', k: "DO'" };
 let heldKey = null;
 
 function debugInfo(pitch, note, level) {
@@ -558,7 +570,7 @@ function debugInfo(pitch, note, level) {
     `rms    ${level.toFixed(3)}  gate ${game.gate.toFixed(3)}`,
     `target ${target}  phase ${st.phase}  hold ${(st.progress * 100).toFixed(0)}%`,
     `tempo  ${game.bpm ? Math.round(game.bpm) : '?'}  need ${game.tracker.required().toFixed(2)}s`,
-    'keys   a s r d f v g h j k = DO RE RE# MI FA FA# SOL LA SI DO\'',
+    'keys   a s r d f v g h b j k = DO RE RE# MI FA FA# SOL LA SIb SI DO\'',
   ].join('\n');
 }
 
@@ -578,7 +590,7 @@ if (DEBUG) {
     setFake(false);
   });
   $('debug').hidden = false;
-  $('debug').textContent = 'debug: start a song, then hold a s r d f v g h j k';
+  $('debug').textContent = 'debug: start a song, then hold a s r d f v g h b j k';
   window.addEventListener('keydown', (e) => {
     const note = DEBUG_KEYS[e.key];
     if (!note || !synth || e.repeat || heldKey) return;

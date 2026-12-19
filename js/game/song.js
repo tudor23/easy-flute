@@ -13,6 +13,9 @@ export function flattenSong(song) {
 
 export const isRest = (item) => item.name === 'rest';
 
+// A song can list the instruments it is for. Without a list it fits every instrument.
+export const songFits = (song, instrumentId) => !song.instruments || song.instruments.includes(instrumentId);
+
 // Keeps a loop of whole bars inside the song (bars are numbered from 1).
 export function clampLoop(loop, measureCount) {
   if (!loop) return null;
