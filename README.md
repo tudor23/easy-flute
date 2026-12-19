@@ -34,7 +34,7 @@ Other things on the play screen:
 
 ### Testing without an instrument
 
-Open <https://tudor23.github.io/easy-flute/?debug=1>. It shows what the microphone hears (Hz, note, cents), and adds a **"play it for me"** button: hold it, or hold the **space bar**, and the app acts as if the current note is being played correctly. The keys `a s r d f v g h j k` also play DO RE RE# MI FA FA# SOL LA SI DO' through the speakers.
+Open <https://tudor23.github.io/easy-flute/?debug=1>. It shows what the microphone hears (Hz, note, cents), and adds a **"play it for me"** button: hold it, or hold the **space bar**, and the app acts as if the current note is being played correctly. The keys `a s r d f v g h b j k` also play DO RE RE# MI FA FA# SOL LA SIb SI DO' through the speakers.
 
 ### Tips
 
@@ -73,6 +73,7 @@ Songs are small JavaScript files in [`js/songs/`](js/songs/). To add one:
      id: 'frere-jacques',                 // unique, lowercase, used to remember the tempo
      title: 'Frère Jacques',
      subtitle: { es: 'Canción tradicional francesa', en: 'French traditional song' },
+     instruments: ['piano'],              // optional: leave it out if the song fits every instrument
      timeSignature: [4, 4],               // beats per bar, beat unit
      video: 'https://www.youtube.com/…',  // optional: a recording to listen to
      measures: [
