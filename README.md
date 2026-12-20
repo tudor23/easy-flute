@@ -110,6 +110,8 @@ Write notes as they appear on the sheet music, using the solfège names from the
 | Low | `DO` `RE` `RE#` `MI` `FA` `FA#` `SOL` `LA` `SIb` `SI` |
 | High | `DO'` `RE'` `MI'` `FA'` `SOL'` `LA'` |
 
+A song with `instruments: ['piano']` can also use lower notes. Add a comma for the octave below: `SOL,` `LA,` `SIb,`.
+
 Check the key signature: if the sheet has a ♯ on the F line at the start of each line (like Limu, Limu, Lima), **every** FA in the song is `FA#`.
 
 The written note is enough. A soprano recorder sounds one octave higher than written, and the app accounts for that.
