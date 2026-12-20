@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SONGS } from '../js/songs/index.js';
 import { flattenSong, isRest, songFits } from '../js/game/song.js';
 import { NOTES } from '../js/music/notes.js';
-import { writtenMidi } from '../js/music/keyboard.js';
+import { keyboardFor, writtenMidi } from '../js/music/keyboard.js';
 
 const limu = SONGS.find((s) => s.id === 'limu-limu-lima');
 
@@ -21,22 +21,15 @@ test('Limu, Limu, Lima starts MI SI SI LA and ends RE# FA# MI', () => {
 
 const loveMeAgain = SONGS.find((s) => s.id === 'love-me-again');
 
-test('Love Me Again has 13 bars', () => {
-  assert.equal(loveMeAgain.measures.length, 13);
+test('Love Me Again has 88 bars and 393 notes', () => {
+  assert.equal(loveMeAgain.measures.length, 88);
+  assert.equal(flattenSong(loveMeAgain).filter((i) => !isRest(i)).length, 393);
 });
 
-test('Love Me Again: bars 5-8 play the chords Gm, Bb, Dm, C', () => {
-  const chords = [['SOL', 'SIb', 'RE'], ['SIb', 'RE', 'FA'], ['RE', 'FA', 'LA'], ['DO', 'MI', 'SOL']];
-  loveMeAgain.measures.slice(4, 8).forEach((measure, i) => {
-    assert.deepEqual(measure.map(([name]) => name).sort(), [...chords[i]].sort(), `bar ${i + 5}`);
-  });
-});
-
-test('Love Me Again: every note lies between DO and SIb', () => {
-  for (const item of flattenSong(loveMeAgain).filter((i) => !isRest(i))) {
-    const midi = writtenMidi(item.name);
-    assert.ok(midi >= writtenMidi('DO') && midi <= writtenMidi('SIb'), item.name);
-  }
+test('Love Me Again goes from low SOL to high RE', () => {
+  const midis = flattenSong(loveMeAgain).filter((i) => !isRest(i)).map((i) => writtenMidi(i.name));
+  assert.equal(Math.min(...midis), writtenMidi('SOL,'));
+  assert.equal(Math.max(...midis), writtenMidi("RE'"));
 });
 
 test('songFits: a song with instruments fits only those', () => {
@@ -58,11 +51,21 @@ for (const song of SONGS) {
     });
   });
 
-  test(`${song.id}: every note is in the note table`, () => {
-    for (const item of flattenSong(song)) {
-      if (item.name !== 'rest') assert.ok(NOTES[item.name], item.name);
-    }
-  });
+  const names = [...new Set(flattenSong(song).filter((i) => !isRest(i)).map((i) => i.name))];
+
+  // The note table is for the recorder. A piano-only song can use lower notes.
+  if (songFits(song, 'flute')) {
+    test(`${song.id}: every note is in the recorder note table`, () => {
+      for (const name of names) assert.ok(NOTES[name], name);
+    });
+  }
+
+  if (songFits(song, 'piano')) {
+    test(`${song.id}: every note has a key on the drawn piano`, () => {
+      const keys = new Set(keyboardFor(names).keys.map((k) => k.name));
+      for (const name of names) assert.ok(keys.has(name), name);
+    });
+  }
 }
 
 test('flattenSong gives beat positions and bar numbers', () => {
